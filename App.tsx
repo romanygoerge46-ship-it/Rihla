@@ -204,6 +204,7 @@ export default function App() {
     if (!aiInput.trim()) return;
     setIsAiLoading(true);
     
+    // Allow parsing even if friends list is empty (will return null payer or generic)
     const result = await parseExpenseWithAI(aiInput, friends.map(f => f.name));
     
     if (result.error) {
@@ -216,8 +217,6 @@ export default function App() {
         if (friend) {
           setPayerId(friend.id);
         } else {
-           // AI handling logic for names
-           // For solo mode, force payerId to be the only user
            if (friends.length === 1) {
              setPayerId(friends[0].id);
            } else {
@@ -230,7 +229,6 @@ export default function App() {
            }
         }
       } else if (friends.length === 1) {
-         // Default to the only friend if exists
          setPayerId(friends[0].id);
       }
     }
@@ -389,11 +387,10 @@ export default function App() {
                 value={aiInput}
                 onChange={(e) => setAiInput(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && handleAiParse()}
-                disabled={friends.length === 0}
               />
               <button 
                 onClick={handleAiParse}
-                disabled={isAiLoading || !aiInput || friends.length === 0}
+                disabled={isAiLoading || !aiInput}
                 className="bg-orange-500 hover:bg-orange-600 text-white px-4 py-2 rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed font-medium text-sm shadow-md shadow-orange-200"
               >
                 {isAiLoading ? <span className="animate-spin block w-4 h-4 border-2 border-white/30 border-t-white rounded-full"></span> : 'تحليل'}
@@ -401,7 +398,7 @@ export default function App() {
             </div>
           )}
           
-          {friends.length === 0 && (activeTab === 'expenses' || activeTab === 'friends') && <p className="text-xs text-orange-100 mt-2 px-1 flex items-center gap-1 font-medium"><AlertCircle size={12}/> أضف أصدقاء أولاً لاستخدام الذكاء الاصطناعي</p>}
+          {friends.length === 0 && (activeTab === 'expenses' || activeTab === 'friends') && <p className="text-xs text-orange-100 mt-2 px-1 flex items-center gap-1 font-medium"><AlertCircle size={12}/> نصيحة: ضيف صحابك أو استخدم "أنا" لتجربة أفضل</p>}
           {aiTip && (activeTab === 'expenses' || activeTab === 'friends') && <p className="text-xs text-yellow-100 mt-3 italic text-center animate-fade-in">💡 {aiTip}</p>}
         </div>
       </header>

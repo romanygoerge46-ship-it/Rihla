@@ -1,12 +1,18 @@
 import { GoogleGenAI, Type } from "@google/genai";
 
-// Helper to get AI client lazily to avoid top-level crashes
+// Helper to get AI client lazily
 const getAiClient = () => {
-  return new GoogleGenAI({ apiKey: process.env.API_KEY });
+  const apiKey = process.env.API_KEY;
+  // If no key is present, throw immediately to trigger fallback
+  if (!apiKey || apiKey.includes("YOUR_API_KEY")) { 
+    throw new Error("API Key missing or invalid");
+  }
+  return new GoogleGenAI({ apiKey });
 };
 
 /**
  * Parses a natural language string into structured expense data.
+ * Fallback: Regex extraction.
  */
 export const parseExpenseWithAI = async (
   input: string,
@@ -20,15 +26,10 @@ export const parseExpenseWithAI = async (
   try {
     const ai = getAiClient();
     const prompt = `
-      Extract expense details from the following text: "${input}".
-      
-      Existing friends list: ${JSON.stringify(existingFriends)}.
-      
-      If the payer is mentioned and matches closely to an existing friend, use that name. 
-      If the payer is me/I, or not specified, leave payerName null.
-      If a new name is mentioned, return that name.
-      
-      Return JSON with description, amount (number), and payerName (string or null).
+      Extract expense details from: "${input}".
+      Context friends: ${JSON.stringify(existingFriends)}.
+      Return JSON: { description: string, amount: number, payerName: string | null }.
+      If payer matches a friend, use that name. If 'me' or 'I', payerName is null.
     `;
 
     const response = await ai.models.generateContent({
@@ -48,17 +49,39 @@ export const parseExpenseWithAI = async (
     });
 
     const text = response.text;
-    if (!text) throw new Error("No response from AI");
-    
+    if (!text) throw new Error("Empty AI response");
     return JSON.parse(text);
+
   } catch (error) {
-    console.error("AI Parse Error:", error);
-    return { description: "", amount: 0, payerName: null, error: "فشل في تحليل النص، يرجى المحاولة يدوياً." };
+    console.warn("AI Parse Failed, using fallback logic:", error);
+    
+    // --- Fallback Logic (Regex) ---
+    // Extract first number as amount
+    const amountMatch = input.match(/(\d+(\.\d+)?)/);
+    const amount = amountMatch ? parseFloat(amountMatch[0]) : 0;
+    
+    // Remove the number to get description
+    let description = input.replace(/(\d+(\.\d+)?)/, '').trim();
+    // Remove common currencies words if present
+    description = description.replace(/(جنية|جنيه|ريال|دولار|le|egp|\$)/gi, '').trim();
+    if (!description) description = "مصروف بدون وصف";
+
+    // Try to find a friend's name in the text
+    let payerName = null;
+    for (const friend of existingFriends) {
+      if (input.toLowerCase().includes(friend.toLowerCase())) {
+        payerName = friend;
+        break;
+      }
+    }
+
+    return { description, amount, payerName };
   }
 };
 
 /**
- * Generates a fun summary or advice about the spending.
+ * Generates spending advice.
+ * Fallback: Random static advice.
  */
 export const getSpendingAdvice = async (
   total: number,
@@ -68,27 +91,32 @@ export const getSpendingAdvice = async (
         const ai = getAiClient();
         const response = await ai.models.generateContent({
             model: 'gemini-3-flash-preview',
-            contents: `We just spent ${total} ${currency} on an outing. Give a very short, funny, 1-sentence comment in Arabic about this spending (e.g., "Worth it!" or "We are broke now").`,
+            contents: `We spent ${total} ${currency}. One short funny Arabic comment.`,
         });
         return response.text || "";
     } catch (e) {
-        return "";
+        // Fallback messages
+        const messages = [
+            "خربناها صرف يا رجالة! 💸",
+            "الفلوس بتروح فين؟ 🤔",
+            "صحة وهنا على قلوبكم ❤️",
+            "أهم حاجة الانبساط (والستر) 😂",
+            "ربنا يرزقنا من واسع 🙌"
+        ];
+        return messages[Math.floor(Math.random() * messages.length)];
     }
 }
 
 /**
- * Generates a packing checklist based on destination or activity.
+ * Generates packing checklist.
+ * Fallback: Static comprehensive list.
  */
 export const getPackingListSuggestions = async (
   activity: string
 ): Promise<string[]> => {
   try {
     const ai = getAiClient();
-    const prompt = `
-      Generate a packing list of 5-8 essential items for a group trip to/for: "${activity}".
-      Return ONLY a JSON array of strings (Arabic). 
-      Example: ["شاحن موبايل", "نظارة شمس", "ملابس بحر"]
-    `;
+    const prompt = `Packing list for "${activity}" (5-8 items) in Arabic. JSON Array of strings.`;
 
     const response = await ai.models.generateContent({
       model: 'gemini-3-flash-preview',
@@ -103,30 +131,34 @@ export const getPackingListSuggestions = async (
     });
 
     const text = response.text;
-    if (!text) return [];
+    if (!text) throw new Error("Empty response");
     return JSON.parse(text);
   } catch (error) {
-    console.error("AI Checklist Error:", error);
-    return [];
+    console.warn("AI Checklist Failed, using fallback:", error);
+    // Generic fallback list
+    return [
+        "شاحن الموبايل والباور بانك",
+        "محفظة وفلوس كاش",
+        "نظارة شمسية",
+        "ملابس مريحة",
+        "أدوات العناية الشخصية",
+        "سماعات الأذن",
+        "زجاجة مياه",
+        "سناكس للطريق"
+    ];
   }
 };
 
 /**
- * Generates a 1-day itinerary based on location/vibe.
+ * Generates itinerary.
+ * Fallback: Generic 1-day plan.
  */
 export const getItinerarySuggestions = async (
   destination: string
 ): Promise<{ time: string; activity: string; location?: string }[]> => {
   try {
     const ai = getAiClient();
-    const prompt = `
-      Create a simple 1-day itinerary for a trip to: "${destination}".
-      Provide 4-6 items suitable for a group of friends.
-      Return JSON array of objects with:
-      - time (string, e.g., "10:00 ص")
-      - activity (string, Arabic description)
-      - location (string, optional place name)
-    `;
+    const prompt = `1-day itinerary for "${destination}" (4 items). JSON array: {time, activity, location?}. Arabic.`;
 
     const response = await ai.models.generateContent({
       model: 'gemini-3-flash-preview',
@@ -148,10 +180,16 @@ export const getItinerarySuggestions = async (
     });
 
     const text = response.text;
-    if (!text) return [];
+    if (!text) throw new Error("Empty response");
     return JSON.parse(text);
   } catch (error) {
-    console.error("AI Itinerary Error:", error);
-    return [];
+    console.warn("AI Itinerary Failed, using fallback:", error);
+    // Generic fallback itinerary
+    return [
+        { time: "09:00 ص", activity: "الفطار في مكان رايق", location: "وسط البلد" },
+        { time: "11:00 ص", activity: "جولة وتمشية واستكشاف", location: destination || "المنطقة السياحية" },
+        { time: "02:00 م", activity: "الغداء وأكلة محلية", location: "مطعم مشهور" },
+        { time: "06:00 م", activity: "قعدة مسائية ومشروبات", location: "كافيه أو كورنيش" }
+    ];
   }
 };
