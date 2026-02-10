@@ -1,6 +1,9 @@
 import { GoogleGenAI, Type } from "@google/genai";
 
-const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+// Helper to get AI client lazily to avoid top-level crashes
+const getAiClient = () => {
+  return new GoogleGenAI({ apiKey: process.env.API_KEY });
+};
 
 /**
  * Parses a natural language string into structured expense data.
@@ -15,6 +18,7 @@ export const parseExpenseWithAI = async (
   error?: string;
 }> => {
   try {
+    const ai = getAiClient();
     const prompt = `
       Extract expense details from the following text: "${input}".
       
@@ -61,6 +65,7 @@ export const getSpendingAdvice = async (
   currency: string
 ): Promise<string> => {
     try {
+        const ai = getAiClient();
         const response = await ai.models.generateContent({
             model: 'gemini-3-flash-preview',
             contents: `We just spent ${total} ${currency} on an outing. Give a very short, funny, 1-sentence comment in Arabic about this spending (e.g., "Worth it!" or "We are broke now").`,
@@ -78,6 +83,7 @@ export const getPackingListSuggestions = async (
   activity: string
 ): Promise<string[]> => {
   try {
+    const ai = getAiClient();
     const prompt = `
       Generate a packing list of 5-8 essential items for a group trip to/for: "${activity}".
       Return ONLY a JSON array of strings (Arabic). 
@@ -112,6 +118,7 @@ export const getItinerarySuggestions = async (
   destination: string
 ): Promise<{ time: string; activity: string; location?: string }[]> => {
   try {
+    const ai = getAiClient();
     const prompt = `
       Create a simple 1-day itinerary for a trip to: "${destination}".
       Provide 4-6 items suitable for a group of friends.
