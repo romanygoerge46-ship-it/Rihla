@@ -1,3 +1,34 @@
+export type Language = 'ar' | 'en';
+export type CurrencyCode = 'EGP' | 'USD' | 'SAR' | 'EUR';
+
+export interface User {
+  id: string;
+  email: string;
+  name: string;
+  password?: string; // Stored locally for simulation
+  joinedAt: string;
+  isAdmin?: boolean; 
+  isPremium?: boolean; 
+  paymentStatus?: 'none' | 'pending' | 'premium'; 
+  isVerified?: boolean; // New: Checks if email is verified
+  otp?: string; // New: Temporary OTP code
+}
+
+export interface AppSettings {
+  language: Language;
+  currency: CurrencyCode;
+  exchangeRate: number; 
+  tripDate: string | null;
+  isPremium: boolean;
+  premiumPlan?: 'monthly' | 'yearly';
+}
+
+export interface EmailConfig {
+  serviceId: string;
+  templateId: string;
+  publicKey: string;
+}
+
 export interface Friend {
   id: string;
   name: string;
@@ -6,37 +37,29 @@ export interface Friend {
 export interface Expense {
   id: string;
   description: string;
-  amount: number;
+  amount: number; 
   payerId: string;
-  date: string;
-  // In a complex app, we'd have split details. 
-  // For this MVP, we assume equal split among all current friends.
+  date: string; // ISO String
   splitWithIds?: string[]; 
 }
 
 export interface Settlement {
-  from: string; // Payer Name
-  to: string;   // Receiver Name
+  from: string; 
+  to: string;   
   amount: number;
-}
-
-export interface AIExpenseParseResult {
-  description: string;
-  amount: number;
-  payerName: string; // The AI tries to match this to existing friends or returns a new name
 }
 
 export interface ChecklistItem {
   id: string;
   text: string;
   isCompleted: boolean;
-  category?: 'essentials' | 'clothes' | 'gadgets' | 'other';
+  date?: string; 
 }
 
 export interface ItineraryItem {
   id: string;
-  time: string; // e.g. "09:00 AM" or "الصباح"
+  time: string; 
   activity: string;
   location?: string;
-  type?: 'food' | 'activity' | 'rest' | 'transport';
+  date?: string; 
 }
